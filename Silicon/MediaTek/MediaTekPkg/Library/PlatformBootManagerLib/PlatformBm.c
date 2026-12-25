@@ -603,6 +603,20 @@ VOID EFIAPI PlatformBootManagerAfterConsole(VOID)
   UINTN                         PosX;
   UINTN                         PosY;
 
+  //
+  // Connect every controller early so non-discoverable storage (agate
+  // UFS) is bound before BDS/shell runs. Gated by PCD; defaults to
+  // FALSE so the other MediaTek platforms keep the stock boot flow.
+  //
+  if (FixedPcdGet8 (gMediaTekTokenSpaceGuid.PcdBmConnectAllAfterConsole)) {
+    Status = EfiBootManagerConnectAll ();
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_WARN,
+              "PlatformBootManagerAfterConsole: EfiBootManagerConnectAll: %r\n",
+              Status));
+    }
+  }
+
   FirmwareVerLength = StrLen(PcdGetPtr(PcdFirmwareVersionString));
 
   //

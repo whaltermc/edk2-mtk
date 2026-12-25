@@ -10,6 +10,15 @@
 #define PIN_MODE_OFFSET(P) ((P / 8) * 0x10)
 #define PIN_MODE_BIT(P)    ((P > 8) ? (P % 8) * 4 : P * 4)
 
+STATIC
+BOOLEAN
+GpioIsValidPin (
+  IN UINT32 Pin
+  )
+{
+  return Pin <= PlatformInfo.MaxPin;
+}
+
 VOID
 GpioWrite (
   IN UINT32    Reg,
@@ -25,6 +34,9 @@ GpioRead (
   OUT UINT32   *Value
   )
 {
+  if (Value == NULL) {
+    return;
+  }
   *Value = MmioRead32(PlatformInfo.BaseAddr + Reg);
 }
 
@@ -34,16 +46,24 @@ GpioSetMode (
   MTK_GPIO_MODE Mode
   )
 {
-  UINT32 Offset = PlatformInfo.ModeOffset + PIN_MODE_OFFSET (Pin);
-  UINT32 Bit = PIN_MODE_BIT (Pin);
+  UINT32 Offset;
+  UINT32 Bit;
   UINT32 ModeNum = (UINT32) Mode;
   UINT32 DataSet, DataReset;
+
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetMode: invalid pin %u\n", Pin));
+    return;
+  }
+
+  Offset = PlatformInfo.ModeOffset + PIN_MODE_OFFSET (Pin);
+  Bit = PIN_MODE_BIT (Pin);
 
   GpioRead (Offset + PlatformInfo.SetOffset, &DataSet);
   GpioRead (Offset + PlatformInfo.ResetOffset, &DataReset);
 
   for (UINT8 i = 0; i < 3; i++) {
-    if (ModeNum & (1 << i)) {
+    if (ModeNum & (1U << i)) {
       DataSet |= (1U << (Bit + i));
     } else {
       DataReset |= (1U << (Bit + i));
@@ -62,6 +82,11 @@ GpioSetDir (
 {
   UINT32 Offset, GpioReg;
 
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetDir: invalid pin %u\n", Pin));
+    return;
+  }
+
   Offset = PlatformInfo.DirOffset + PIN_SG_OFFSET (Pin);
 
   if (Direction) {
@@ -71,7 +96,7 @@ GpioSetDir (
   }
 
   GpioRead (Offset, &GpioReg);
-  GpioWrite (Offset, GpioReg | (1 << (Pin % 32)));
+  GpioWrite (Offset, GpioReg | (1U << (Pin % 32)));
 }
 
 VOID
@@ -82,10 +107,20 @@ GpioGetDir (
 {
   UINT32 Offset, GpioReg;
 
+  if (Direction == NULL) {
+    return;
+  }
+  *Direction = FALSE;
+
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioGetDir: invalid pin %u\n", Pin));
+    return;
+  }
+
   Offset = PlatformInfo.DataInOffset + PIN_SG_OFFSET (Pin);
 
   GpioRead (Offset, &GpioReg);
-  *Direction = (GpioReg & (1 << (Pin % 32))) ? 0 : 1;
+  *Direction = (GpioReg & (1U << (Pin % 32))) ? FALSE : TRUE;
 }
 
 VOID
@@ -96,10 +131,20 @@ GpioGetOut (
 {
   UINT32 Offset, GpioReg;
 
+  if (Status == NULL) {
+    return;
+  }
+  *Status = FALSE;
+
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioGetOut: invalid pin %u\n", Pin));
+    return;
+  }
+
   Offset = PlatformInfo.DataOutOffset + PIN_SG_OFFSET (Pin);
 
   GpioRead (Offset, &GpioReg);
-  *Status = GpioReg & (1 << (Pin % 32));
+  *Status = (GpioReg & (1U << (Pin % 32))) ? TRUE : FALSE;
 }
 
 VOID
@@ -110,10 +155,20 @@ GpioGetIn (
 {
   UINT32 Offset, GpioReg;
 
+  if (Status == NULL) {
+    return;
+  }
+  *Status = FALSE;
+
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioGetIn: invalid pin %u\n", Pin));
+    return;
+  }
+
   Offset = PlatformInfo.DataInOffset + PIN_SG_OFFSET (Pin);
 
   GpioRead (Offset, &GpioReg);
-  *Status = GpioReg & (1 << (Pin % 32));
+  *Status = (GpioReg & (1U << (Pin % 32))) ? TRUE : FALSE;
 }
 
 VOID
@@ -123,6 +178,11 @@ GpioSet (
   )
 {
   UINT32 Offset, GpioReg;
+
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSet: invalid pin %u\n", Pin));
+    return;
+  }
 
   Offset = PlatformInfo.DataOutOffset + PIN_SG_OFFSET (Pin);
 
@@ -134,15 +194,26 @@ GpioSet (
 
   GpioRead (Offset, &GpioReg);
 
-  GpioWrite (Offset, GpioReg | (1 << (Pin % 32)));
+  GpioWrite (Offset, GpioReg | (1U << (Pin % 32)));
 }
 
-VOID GpioGet (
+VOID
+GpioGet (
   UINT32    Pin,
   BOOLEAN  *Status
   )
 {
   BOOLEAN Direction;
+
+  if (Status == NULL) {
+    return;
+  }
+  *Status = FALSE;
+
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioGet: invalid pin %u\n", Pin));
+    return;
+  }
 
   GpioGetDir (Pin, &Direction);
 
@@ -161,17 +232,29 @@ GpioSetDrv (
 {
   struct MTK_GPIO_DRV_TABLE PinInfo;
   UINT32 Reg;
+  BOOLEAN Found = FALSE;
 
-  for (UINT32 i = 0; i <= PlatformInfo.MaxPin; i++) {
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetDrv: invalid pin %u\n", Pin));
+    return;
+  }
+
+  for (UINT32 i = 0; i < PlatformInfo.DrvTableCount; i++) {
     if (DrvTable[i].Pin == Pin) {
       PinInfo = DrvTable[i];
+      Found = TRUE;
       break;
     }
   }
 
+  if (!Found) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetDrv: no drive entry for pin %u\n", Pin));
+    return;
+  }
+
   Reg = MmioRead32 (PinInfo.Base);
   Reg &= ~(PinInfo.Mask << PinInfo.Shift);
-  Reg |= (Drv << PinInfo.Shift);
+  Reg |= ((Drv & PinInfo.Mask) << PinInfo.Shift);
   MmioWrite32 (PinInfo.Base, Reg);
 }
 
@@ -182,20 +265,33 @@ GpioSetR0 (
 {
   struct MTK_GPIO_R_TABLE PinInfo;
   UINT32 Reg;
+  BOOLEAN Found = FALSE;
 
-  for (UINT32 i = 0; i <= PlatformInfo.MaxPin; i++) {
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetR0: invalid pin %u\n", Pin));
+    return;
+  }
+
+  for (UINT32 i = 0; i < PlatformInfo.RTableCount; i++) {
     if (RTable[i].Pin == Pin) {
       PinInfo = RTable[i];
+      Found = TRUE;
       break;
     }
   }
+
+  if (!Found) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetR0: no R table entry for pin %u\n", Pin));
+    return;
+  }
+
   // SET R0
   Reg = MmioRead32 (PinInfo.R0Base);
-  Reg |= (1 << PinInfo.R0Shift);
+  Reg |= (1U << PinInfo.R0Shift);
   MmioWrite32 (PinInfo.R0Base, Reg);
   // CLR R1
   Reg = MmioRead32 (PinInfo.R1Base);
-  Reg &= ~(1 << PinInfo.R1Shift);
+  Reg &= ~(1U << PinInfo.R1Shift);
   MmioWrite32 (PinInfo.R1Base, Reg);
 }
 
@@ -206,20 +302,33 @@ GpioSetR1 (
 {
   struct MTK_GPIO_R_TABLE PinInfo;
   UINT32 Reg;
+  BOOLEAN Found = FALSE;
 
-  for (UINT32 i = 0; i <= PlatformInfo.MaxPin; i++) {
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetR1: invalid pin %u\n", Pin));
+    return;
+  }
+
+  for (UINT32 i = 0; i < PlatformInfo.RTableCount; i++) {
     if (RTable[i].Pin == Pin) {
       PinInfo = RTable[i];
+      Found = TRUE;
       break;
     }
   }
+
+  if (!Found) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetR1: no R table entry for pin %u\n", Pin));
+    return;
+  }
+
   // CLR R0
   Reg = MmioRead32 (PinInfo.R0Base);
-  Reg &= ~(1 << PinInfo.R0Shift);
+  Reg &= ~(1U << PinInfo.R0Shift);
   MmioWrite32 (PinInfo.R0Base, Reg);
   // SET R1
   Reg = MmioRead32 (PinInfo.R1Base);
-  Reg |= (1 << PinInfo.R1Shift);
+  Reg |= (1U << PinInfo.R1Shift);
   MmioWrite32 (PinInfo.R1Base, Reg);
 }
 
@@ -231,19 +340,31 @@ GpioSetPupd (
 {
   struct MTK_GPIO_PUPD_TABLE PinInfo;
   UINT32 Reg;
+  BOOLEAN Found = FALSE;
 
-  for (UINT32 i = 0; i <= PlatformInfo.MaxPin; i++) {
+  if (!GpioIsValidPin (Pin)) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetPupd: invalid pin %u\n", Pin));
+    return;
+  }
+
+  for (UINT32 i = 0; i < PlatformInfo.PupdTableCount; i++) {
     if (PupdTable[i].Pin == Pin) {
       PinInfo = PupdTable[i];
+      Found = TRUE;
       break;
     }
   }
 
+  if (!Found) {
+    DEBUG ((DEBUG_WARN, "MtkGpioDxe: GpioSetPupd: no pull entry for pin %u\n", Pin));
+    return;
+  }
+
   Reg = MmioRead32 (PinInfo.Base);
   if (IsPullDown)
-    Reg |= (1 << PinInfo.Shift);
+    Reg |= (1U << PinInfo.Shift);
   else
-    Reg &= ~(1 << PinInfo.Shift);
+    Reg &= ~(1U << PinInfo.Shift);
   MmioWrite32 (PinInfo.Base, Reg);
 }
 

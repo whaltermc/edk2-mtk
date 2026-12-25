@@ -14,7 +14,10 @@ MTK_GPIO_PLATFORM_INFO PlatformInfo = {
   .DataOutOffset = 0x100,
   .DataInOffset  = 0x200,
   .ModeOffset    = 0x300,
-  .MaxPin        = 189
+  .MaxPin        = 189,
+  .DrvTableCount = 6,
+  .RTableCount   = 6,
+  .PupdTableCount = 6
 };
 
 struct MTK_GPIO_DRV_TABLE DrvTable[] = {

@@ -455,7 +455,7 @@ SimpleFbDxeInitialize(
   // zhuowei: clear the screen to black
   // UEFI standard requires this, since text is white - see
   // OvmfPkg/QemuVideoDxe/Gop.c
-  for (UINT32 i = 0; i <= MipiFrameBufferLayers; i++) {
+  for (UINT32 i = 0; i < MipiFrameBufferLayers; i++) {
     ZeroMem((void *)(FrameBufferAddress + (FrameBufferSize * i)), FrameBufferSize);
   }
 

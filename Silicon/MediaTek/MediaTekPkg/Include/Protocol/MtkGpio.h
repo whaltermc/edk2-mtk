@@ -38,6 +38,9 @@ typedef struct {
   UINT32 DataInOffset;
   UINT32 ModeOffset;
   UINT32 MaxPin;
+  UINT32 DrvTableCount;
+  UINT32 RTableCount;
+  UINT32 PupdTableCount;
 } MTK_GPIO_PLATFORM_INFO;
 
 struct MTK_GPIO_DRV_TABLE {
