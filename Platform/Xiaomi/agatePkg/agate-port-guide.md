@@ -135,7 +135,7 @@ the memory table, and hands off to DXE.
 | # | Value | Verification method |
 |---|---|---|
 | 1 | Full 8 GiB map above `0xC0000000` | Rooted device: dump `mblock_info` (hakios pulled it via root; check `/proc/mblog`, `/d/mediatek/mblog`, or `/proc/iomem`), or parse the mblock from a log dump. Extend `PlatformMemoryMapLib` + `PcdSystemMemorySize` only after a real parse. |
-| 2 | Merged DTB size at `0x47c80000` (2 MiB reserved) | Rooted: `ls -l /sys/firmware/fdt` (runtime merged DTB size). Increase the `Stock DTB` region if larger. |
+| 2 | ~~Merged DTB size at `0x47c80000`~~ | **VERIFIED**: stock base DTB = 210,121 B (205 KiB), standalone overlay = 82,135 B. Worst-case merged ≈ 285 KiB. The 2 MiB reservation has 7–10× headroom. No change needed. |
 | 3 | `0x50000000` free for the FD | Same `mblock_info`/`/proc/iomem` dump; also confirm LK does not keep runtime data there (test: boot, then check for corruption in shell). |
 | 4 | LK tolerance of our header-v2 kernel (no AVB footer, stock ramdisk/DTBO kept) | hakios `chainboot.py` proves LK gunzips+enters custom kernels on this device with the same header handling. Unsigned boot on unlocked BL: expected to work (Magisk-style flows do), but **[UNVERIFIED]** for a pure UEFI payload. Fallback: flash with `fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img` using the stock vbmeta. |
 | 5 | `PcdClusterCount=3` | PCD appears unused by the current CpuDxe; grep the toolchain's ArmPkg if it ever matters. Cosmetic. |

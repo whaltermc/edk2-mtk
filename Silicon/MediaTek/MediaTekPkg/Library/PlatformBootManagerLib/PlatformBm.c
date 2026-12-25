@@ -608,13 +608,12 @@ VOID EFIAPI PlatformBootManagerAfterConsole(VOID)
   // UFS) is bound before BDS/shell runs. Gated by PCD; defaults to
   // FALSE so the other MediaTek platforms keep the stock boot flow.
   //
-  if (FixedPcdGet8 (gMediaTekTokenSpaceGuid.PcdBmConnectAllAfterConsole)) {
-    Status = EfiBootManagerConnectAll ();
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_WARN,
-              "PlatformBootManagerAfterConsole: EfiBootManagerConnectAll: %r\n",
-              Status));
-    }
+  //
+  // Clang 23+ changed ## token-pasting with dotted arguments, breaking
+  // FixedPcdGet8(gTokenSpace.PcdName). Use the AutoGen extern directly.
+  //
+  if (_gPcd_FixedAtBuild_PcdBmConnectAllAfterConsole) {
+    EfiBootManagerConnectAll ();
   }
 
   FirmwareVerLength = StrLen(PcdGetPtr(PcdFirmwareVersionString));

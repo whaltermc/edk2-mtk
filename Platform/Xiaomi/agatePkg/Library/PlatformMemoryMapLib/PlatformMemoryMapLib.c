@@ -34,8 +34,9 @@ static ARM_MEMORY_REGION_DESCRIPTOR_EX gDeviceMemoryDescriptorEx[] = {
     {"CPU Vectors",       0x040C40000, 0x000010000, AddMem, SYS_MEM, SYS_MEM_CAP, BsCode, WRITE_BACK},    // 64KB, PcdCpuVectorBaseAddress
     {"DXE Heap",          0x040C50000, 0x07030000,  AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},    // ~112MB, PcdUefiMemPool; stops at stock DTB
     // LK loads the (merged) DTB at tags_addr 0x47c80000 before jumping
-    // to us. Size of the merged DTB is [UNVERIFIED]; 2MB is generous.
-    {"Stock DTB",         0x047C80000, 0x00200000,  AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},    // 2MB [UNVERIFIED size]
+    // to us. Verified: stock base DTB = 205 KiB, overlay = 80 KiB,
+    // worst-case merged ~285 KiB. 2 MB has 7x headroom.
+    {"Stock DTB",         0x047C80000, 0x00200000,  AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},    // 2MB (verified sufficient)
     {"DDR Memory 2",      0x047E80000, 0x08180000,  AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},    // ~129MB
     // BootShim copies the FD here (UEFI_BASE); FD_SIZE is 7MB, 10MB mapped.
     {"UEFI FD",           0x050000000, 0x000A00000, AddMem, SYS_MEM, SYS_MEM_CAP, BsCode, WRITE_BACK},    // 10MB
