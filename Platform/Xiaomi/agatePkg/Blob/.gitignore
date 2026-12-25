@@ -1,0 +1,4 @@
+# Stock firmware blobs - not tracked in git (vendor binaries)
+*.img
+*.bin
+agate_global_images*/

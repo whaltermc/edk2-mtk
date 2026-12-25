@@ -276,10 +276,16 @@ agate's unlocked BL requires this.
 
 ## 9. Known gaps (do not expect storage/USB yet)
 
-- **UFS host controller**: the driver stack is now implemented for
-  bring-up under a strict read-only policy (section 11), but nothing
-  initializes the UFS clock/power tree yet and it has never run on
-  hardware. No filesystem boot / `fs0:` until then.
+- **UFS host controller**: the driver stack is implemented for
+  bring-up under a strict read-only policy (section 11). Clock gate
+  (IFRAO3 `0x100010A4`), reset assert/deassert (order matches kernel),
+  and refclk HW handshake (HC `0x144`) are all implemented in
+  `MtkUfsDxe` with **verified register offsets** from the stock kernel
+  (`clk-mt6885.c`, `ufs-mediatek.c`, DT `ti,syscon-reset`). It has
+  never run on hardware. No filesystem boot / `fs0:` until verified
+  on-device. Remaining UFS gaps: no SMC calls to SCP/ATF (device
+  reset, crypto enable, VA09) — these may be needed if the basic
+  register-level init doesn't bring the link up.
 - **No USB xHCI host driver** for MT6893: USB protocol drivers
   (UsbBusDxe/MassStorage) are present but have no host controller to
   bind to.
@@ -292,15 +298,18 @@ agate's unlocked BL requires this.
 
 ## 10. Repo state
 
-Branch `next`, **all changes uncommitted**:
+Branch `next`. The initial port commits (`6af14f3`, `a312892`) are in.
+Current uncommitted changes:
 
-- modified: `Silicon/MediaTek/MediaTekPkg/Include/Protocol/MtkGpio.h`,
-  `Drivers/MtkGpioDxe/MtkGpioDxe.c`, `Drivers/SimpleFbDxe/SimpleFbDxe.c`,
-  `MT6765Pkg|MT6789Pkg|MT8183Pkg/Library/MtkGpioImplLib/MtkGpioImplLib.c`,
-  `MediaTekPkg.dec` (new PCD), `PlatformBootManagerLib` (INF + PlatformBm.c),
-  `build.sh`
-- new (untracked): `Silicon/MediaTek/MT6893Pkg/`,
-  `Platform/Xiaomi/agatePkg/`
+- modified: `Silicon/MediaTek/MT6893Pkg/Drivers/MtkUfsDxe/MtkUfsDxe.c`
+  (clock enable + reset de-assertion in PreHce callback)
+- modified: `Platform/Xiaomi/agatePkg/agate-port-guide.md` (verified
+  UFS clock/reset/power values from stock kernel DT)
+- new: `Platform/Xiaomi/agatePkg/Blob/.gitignore` (exclude vendor blobs)
+- present (not tracked): `Blob/agate-boot-stock.img` (128 MiB, extracted
+  from `agate_global_images_OS1.0.17.0.UKWMIXM` fastboot tgz),
+  `Blob/agate-dtbo-stock.img` (86 KiB)
+- submodules initialized: `Common/edk2`, `Common/edk2-platforms`
 
 ## 11. UFS bring-up (read-only policy)
 
@@ -379,11 +388,35 @@ stock kernel does). So expect one of:
 
 Next iteration (port from U-Boot / kernel into the `PreHce` callback):
 
-- Clocks: infracfg_ao `ufs-clk` (CLK_IFRAO_UFS), `ufs-unipro-clk`,
-  `ufs-mp-clk` (CLK_IFRAO_UFS_MP_SAP_BCLK), `ufs-crypto-clk`.
-- Resets: infracfg `hci_rst`(0), `unipro_rst`(1), `crypto_rst`(2).
-- Power: VUFS via PMIC `ldo_vufs` / `ext_buck_vufs12`; DT
-  `mediatek,refclk_ctrl = <2>` (refclk frequency itself is
-  [UNVERIFIED] — do not force `bRefClkFreq` until confirmed).
+- Clocks: **verified from kernel `clk-mt6885.c` (GATE_IFRAO3).**
+  All four UFS clocks share gate register `IFRAO3` at infracfg_ao
+  offset `0x0A4` (set), `0x0A8` (clear), `0x0AC` (status):
+  - `ufs-clk` (CLK_IFRAO_UFS, 57) → bit 28
+  - `ufs-unipro-clk` (CLK_IFRAO_UNIPRO_SYSCLK, 45) → bit 11
+  - `ufs-mp-clk` (CLK_IFRAO_UFS_MP_SAP_BCLK, 46) → bit 13
+  - `ufs-crypto-clk` (CLK_IFRAO_AES, 58) → bit 29
+  Source mux `ufs_sel` is in topckgen `CLK_CFG_12` (set `0x100000D4`,
+  lsb 16, width 3); default parent set by LK/preloader — not touched.
+- Resets: **verified from stock DT** (`ti,syscon-reset` in
+  `infracfg_ao_clk` node at `0x10001000`) and kernel
+  `ufs_mtk_host_reset` order:
+  - `hci_rst`:    assert `0x10001130` bit 15, deassert `0x10001134` bit 15
+  - `unipro_rst`: assert `0x10001140` bit 7,  deassert `0x10001144` bit 7
+  - `crypto_rst`: assert `0x10001150` bit 21, deassert `0x10001154` bit 21
+  - Kernel order: assert hci→crypto→unipro, wait 100 µs, deassert
+    unipro→crypto→hci (reverse). Implemented in `MtkUfsPowerOn`.
+- Refclk handshake: **verified from `ufs-mediatek.c`**. HW mode
+  (`refclk_ctrl=2`): write `REFCLK_REQUEST` (bit 0) to HC register
+  `0x144`, poll until `ACK` (bit 1) mirrors request, timeout 3 ms.
+  Implemented in `MtkUfsRefclkRequest`.
+- Power: **corrected** — stock DT says `vcc-supply = <&mt_pmic_vemc_ldo_reg>`
+  with `vcc-fixed-regulator`. The UFS VCC is the VEMC (external memory
+  controller) LDO from the PMIC, marked fixed/always-on. The separate
+  `ext_buck_vufs12` buck exists in the DT but is NOT what ufshci
+  references. No dynamic regulator enable needed; LK/preloader likely
+  already has VEMC on (it initializes DRAM). Do NOT attempt to toggle
+  a VUFS regulator.
+- Refclk: `mediatek,refclk_ctrl = <2>` (HW mode). The hardware
+  controls the reference clock frequency; do not force `bRefClkFreq`.
 - Interrupts: GIC SPI 105, level-high — not needed while the stack
   polls.
