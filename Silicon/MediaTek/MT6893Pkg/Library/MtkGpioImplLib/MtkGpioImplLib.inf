@@ -1,0 +1,14 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = MtkGpioImplLib
+  FILE_GUID                      = 4f7c6e4d-6893-4b5f-a4a1-3d0f7e2b8c11
+  MODULE_TYPE                    = SEC
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = MtkGpioImplLib
+
+[Sources]
+  MtkGpioImplLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MediaTekPkg/MediaTekPkg.dec

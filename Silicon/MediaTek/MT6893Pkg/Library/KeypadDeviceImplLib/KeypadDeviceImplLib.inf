@@ -1,0 +1,28 @@
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = KeypadDeviceImplLib
+  FILE_GUID                      = A66E6466-0BF1-4211-8CD9-9FBCD1F460A7
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = KeypadDeviceImplLib
+  CONSTRUCTOR                    = KeypadDeviceImplConstructor
+
+[Sources.common]
+  KeypadDeviceImplLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  MT6893Pkg/MT6893.dec
+  MediaTekPkg/MediaTekPkg.dec
+
+[LibraryClasses]
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiLib
+
+[Protocols]
+  gMediaTekMT6358PmicProtocolGuid
