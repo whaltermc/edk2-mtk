@@ -43,7 +43,19 @@ _StackSize:
 	/* Image Size */
 	.quad UEFI_SIZE
 
+_WdtBase:
+	/* MT6893 watchdog base address */
+	.quad 0x10007000
+
 _Start:
+	/* Disable watchdog at 0x10007000 IMMEDIATELY.
+	   MT6893 WDT fires after ~20s if not disabled.
+	   Write WDT_MODE_KEY (0x22000000) per WatchDogDxe.c */
+	ldr	x0, _WdtBase
+	mov	w1, #0x2200
+	lsl	x1, x1, #16         /* x1 = 0x22000000 */
+	str	w1, [x0]
+
 	mov	x4, x1
 	ldr	x5, _StackBase
 	cmp	x4, x5
