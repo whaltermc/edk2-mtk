@@ -191,10 +191,12 @@ UfsPassThruPassThru (
   // being verified on a single boot slot.
   //
   {
+    UINT8   *Cdb;
     UINT8   Opcode;
     BOOLEAN Allowed;
 
-    Opcode  = Packet->Cdb[0];
+    Cdb     = (UINT8 *)Packet->Cdb;
+    Opcode  = Cdb[0];
     Allowed = FALSE;
 
     switch (Opcode) {
@@ -212,8 +214,8 @@ UfsPassThruPassThru (
 
       case 0x9E:  // SERVICE ACTION IN(16): service action 0x10 only
         if ((Packet->CdbLength == 16) &&
-            (Packet->Cdb[1] == 0x00) &&
-            (Packet->Cdb[2] == 0x10))
+            (Cdb[1] == 0x00) &&
+            (Cdb[2] == 0x10))
         {
           Allowed = TRUE;
         }
