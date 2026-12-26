@@ -22,15 +22,12 @@
 
 [PcdsFixedAtBuild.common]
   # Stock agate DRAM starts at 0x40000000 (stock kernel DTB memory node).
-  # The device has 8 GiB total, but the stock DTB only describes
-  # 0x40000000..0x7e605000 and the upper half carries TEE / remote
-  # processor reservations that can only be enumerated by parsing
-  # mblock_info. Until that is done, claim only the conservative 2 GiB
-  # window verified by the hakios-amber mblock analysis:
-  # 0x40000000..0xC0000000.
-  # [UNVERIFIED] full 8 GiB layout (0x40000000..0x240000000).
+  # Full 8 GiB verified via /proc/iomem on rooted device (2026-12-26):
+  #   0x40000000 .. 0x23FFFEFFF
+  # TEE/GenieZone reservation: 0x20F000000 .. 0x23EFFFFFF (~784 MB).
+  # UEFI claims the lower 2 GiB + 512 MB verified block at 0xC0000000.
   gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
-  gArmTokenSpaceGuid.PcdSystemMemorySize|0x80000000 # conservative 2GB window
+  gArmTokenSpaceGuid.PcdSystemMemorySize|0x80000000 # 2GB window for UEFI structures
   gArmTokenSpaceGuid.PcdCpuVectorBaseAddress|0x40C40000
   gEmbeddedTokenSpaceGuid.PcdPrePiStackBase|0x40C00000
   gEmbeddedTokenSpaceGuid.PcdPrePiStackSize|0x00040000
