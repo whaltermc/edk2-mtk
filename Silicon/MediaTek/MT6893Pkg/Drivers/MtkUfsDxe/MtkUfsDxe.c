@@ -164,7 +164,7 @@ MtkUfsRefclkRequest (
     if (((Val & MTK_UFS_REFCLK_ACK) >> 1) == (Val & MTK_UFS_REFCLK_REQUEST)) {
       return EFI_SUCCESS;
     }
-    MicroSecondDelay (1);
+    gBS->Stall(1);
   }
 
   DEBUG ((DEBUG_ERROR,
@@ -224,7 +224,7 @@ MtkUfsPowerOn (
   //
   // Step 2: Wait for clocks to stabilize.
   //
-  MicroSecondDelay (MTK_UFS_RESET_SETTLE_US * 10);  // ~1 ms
+  gBS->Stall(MTK_UFS_RESET_SETTLE_US * 10);  // ~1 ms
 
   //
   // Step 3: Refclk HW handshake.
@@ -246,7 +246,7 @@ MtkUfsPowerOn (
   MmioWrite32 (MTK_UFS_RST_CRYPTO_SET, 1u << MTK_UFS_RST_CRYPTO_BIT);
   MmioWrite32 (MTK_UFS_RST_UNIPRO_SET, 1u << MTK_UFS_RST_UNIPRO_BIT);
 
-  MicroSecondDelay (MTK_UFS_RESET_SETTLE_US);
+  gBS->Stall(MTK_UFS_RESET_SETTLE_US);
 
   //
   // Step 5: De-assert resets in reverse order: unipro, crypto, hci.
@@ -261,7 +261,7 @@ MtkUfsPowerOn (
   //
   // Step 6: HCE enable delay (kernel uses 600 us after CONTROLLER_ENABLE).
   //
-  MicroSecondDelay (MTK_UFS_HCE_DELAY_US);
+  gBS->Stall(MTK_UFS_HCE_DELAY_US);
 
   return EFI_SUCCESS;
 }

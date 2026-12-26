@@ -1,0 +1,2 @@
+@echo off
+java -jar C:\edk2-mtk\.antlr\antlr-2.7.7.jar %*
