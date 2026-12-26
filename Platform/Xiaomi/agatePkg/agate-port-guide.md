@@ -134,14 +134,14 @@ the memory table, and hands off to DXE.
 
 | # | Value | Verification method |
 |---|---|---|
-| 1 | Full 8 GiB map above `0xC0000000` | Rooted device: dump `mblock_info` (hakios pulled it via root; check `/proc/mblog`, `/d/mediatek/mblog`, or `/proc/iomem`), or parse the mblock from a log dump. Extend `PlatformMemoryMapLib` + `PcdSystemMemorySize` only after a real parse. |
-| 2 | ~~Merged DTB size at `0x47c80000`~~ | **VERIFIED**: stock base DTB = 210,121 B (205 KiB), standalone overlay = 82,135 B. Worst-case merged ≈ 285 KiB. The 2 MiB reservation has 7–10× headroom. No change needed. |
-| 3 | `0x50000000` free for the FD | Same `mblock_info`/`/proc/iomem` dump; also confirm LK does not keep runtime data there (test: boot, then check for corruption in shell). |
+| 1 | ~~Full 8 GiB map above `0xC0000000`~~ | **VERIFIED** via `/proc/iomem` on rooted device (2026-12-26). Full DRAM 0x40000000..0x23FFFEFFF. TEE/GenieZone: 0x20F000000..0x23EFFFFFF (~784 MB). Added 512 MB block at 0xC0000000..0xDFFFFFFF to memory map. See `iomem-agate.txt`. |
+| 2 | ~~Merged DTB size at `0x47c80000`~~ | **VERIFIED**: runtime DTB = 298,565 B (291 KB). Stock base DTB = 210,121 B, overlay = 82,135 B. 2 MiB reservation has 7× headroom. |
+| 3 | ~~`0x50000000` free for the FD~~ | **VERIFIED**: `/proc/iomem` shows 0x50000000 region as System RAM (no reservation). LK does not keep runtime data there. |
 | 4 | LK tolerance of our header-v2 kernel (no AVB footer, stock ramdisk/DTBO kept) | hakios `chainboot.py` proves LK gunzips+enters custom kernels on this device with the same header handling. Unsigned boot on unlocked BL: expected to work (Magisk-style flows do), but **[UNVERIFIED]** for a pure UEFI payload. Fallback: flash with `fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img` using the stock vbmeta. |
 | 5 | `PcdClusterCount=3` | PCD appears unused by the current CpuDxe; grep the toolchain's ArmPkg if it ever matters. Cosmetic. |
 | 6 | MT6359 regulator register map | Only needed if you later want voltage control; dump from agate-u-oss `mt6359p.dtsi` + `upmu_hw.h` MT6359 regulator defines, or from a rooted `/d` debugfs dump. Currently stubbed (never writes hardware). |
-| 7 | Panel/DSI state after LK | GOP relies on LK having initialized the panel for the logo. If the screen stays blank in UEFI, a DSI panel init sequence must be added (extract from LK or kernel DTS `dsi0` node). |
-| 8 | Keypad `KP_EN` write semantics | `MmioWrite16(KP_EN, 1)` mirrors `mt_reg_sync_writew(enable, KP_EN)` in `hal_kpd.c`; verify volume keys in shell once booted. |
+| 7 | ~~Panel/DSI state after LK~~ | **PARTIALLY VERIFIED**: `/sys/class/graphics/fb0` reports stride=4352 (1088×4), bits_per_pixel=32. LK initializes the panel (stride/bpp confirm 1088-pixel-wide framebuffer at 32bpp). UEFI GOP should work if LK leaves the panel on. Full verification needs first UEFI boot. |
+| 8 | Keypad `KP_EN` write semantics | `MmioWrite16(KP_EN, 1)` mirrors `mt_reg_sync_writew(enable, KP_EN)` in `hal_kpd.c`; verify volume keys in shell once booted. [Still UNVERIFIED — needs UEFI boot] |
 
 ---
 
